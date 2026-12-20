@@ -10,6 +10,58 @@ UNBREAK_LIST = "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/fi
 
 SPYWARE_LIST = "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/filters/filter_3_Spyware/filter.txt"
 
+# Stand-in names the extension has files for ("$redirect=noop.js"): the same names as STANDINS
+# in the extension's js/filter_engine.js. Filters naming any other stand-in are left out.
+STANDIN_NAMES = frozenset([
+    'noop.js', 'noopjs', 'abp-resource:blank-js',
+    'noop.txt', 'nooptext', 'empty', 'abp-resource:blank-text',
+    'noop.html', 'noopframe', 'abp-resource:blank-html',
+    'noop.json', 'noopjson',
+    'noop.css', 'abp-resource:blank-css',
+    '1x1.gif', '1x1-transparent.gif', '1x1-transparent-gif', 'abp-resource:1x1-transparent-gif',
+    '2x2.png', '2x2-transparent.png', 'abp-resource:2x2-transparent-png',
+    '3x2.png', '3x2-transparent.png', 'abp-resource:3x2-transparent-png',
+    '32x32.png', '32x32-transparent.png', 'abp-resource:32x32-transparent-png',
+    'noop-0.1s.mp3', 'noopmp3-0.1s', 'abp-resource:blank-mp3',
+    'noop-1s.mp4', 'noopmp4-1s',
+    'noop-vast2.xml', 'noopvast-2.0', 'noop-vast3.xml', 'noopvast-3.0', 'noop-vast4.xml', 'noopvast-4.0',
+    'noop-vmap1.xml', 'noop-vmap1.0.xml', 'noopvmap-1.0',
+    'google-ima.js', 'google-ima3',
+    'googlesyndication_adsbygoogle.js', 'googlesyndication.com/adsbygoogle.js', 'googlesyndication-adsbygoogle',
+    'google-analytics', 'google-analytics_analytics.js', 'google-analytics.com/analytics.js', 'google-analytics_ga.js',
+    'google-analytics.com/ga.js', 'google-analytics-ga', 'googletagmanager_gtm.js', 'googletagmanager.com/gtm.js',
+    'googletagmanager-gtm',
+    'googletagservices_gpt.js', 'googletagservices.com/gpt.js', 'googletagservices-gpt',
+    'amazon_apstag.js', 'amazon-apstag',
+    'prebid-ads.js', 'prebid-ads',
+    'nofab.js', 'fuckadblock.js-3.2.0', 'fuckadblock.js', 'nobab.js', 'nobab2.js',
+    'fingerprint2.js', 'fingerprintjs2',
+    'chartbeat.js',
+])
+
+# "$redirect=name" and "$redirect-rule=name", with uBlock's optional ":priority"
+STANDIN_OPTION = re.compile(r'[$,](redirect|redirect-rule)=([^,:$]+)(?::-?\d+)?(?=,|$)')
+
+
+def standin_rules(redirects, redirect_rules, blocked):
+    """The stand-in filters to publish.
+
+    redirects: "$redirect=" lines, kept when the extension has their stand-in.
+    redirect_rules: "$redirect-rule=" lines. uBlock only uses those for requests another filter
+    already blocks, which Chrome can't check; they're kept, as "$redirect=", when the same
+    address is blocked elsewhere in the list (blocked: the part before "$" of those filters).
+    """
+    kept = set()
+    for line in redirects:
+        match = STANDIN_OPTION.search(line)
+        if match and match.group(2) in STANDIN_NAMES:
+            kept.add(line)
+    for line in redirect_rules:
+        match = STANDIN_OPTION.search(line)
+        if match and match.group(2) in STANDIN_NAMES and line.split('$', 1)[0] in blocked:
+            kept.add(line.replace('redirect-rule=', 'redirect=', 1))
+    return sorted(kept)
+
 
 def network_dynamic(lists : list, patterns : list, json_dict : dict, domains : set, max_prev: float = 0.1 ,min_prev: float = 0.01) -> dict :
 
@@ -39,6 +91,7 @@ def network_dynamic(lists : list, patterns : list, json_dict : dict, domains : s
     allow, doc, contains_image, contains_all, csp, remove_param = set(), set(), set(), set(), set(), set()
 
     domain_line, doc_domains, check = [], [], []
+    redirects, redirect_rules = set(), set()
 
     for url in lists :
 
@@ -59,6 +112,12 @@ def network_dynamic(lists : list, patterns : list, json_dict : dict, domains : s
 
             if current_key and not line.startswith(('/^', '!', '$')) and '@@' not in line and 'csp' not in line and '##' not in line:
                 results[current_key].add(line)
+                continue
+
+            # Filters that hand the page a harmless stand-in file instead of blocking it
+            standin = STANDIN_OPTION.search(line)
+            if standin and not line.startswith(('!', '@@')) and '##' not in line:
+                (redirects if standin.group(1) == 'redirect' else redirect_rules).add(line)
                 continue
 
             # Not needed for right now
@@ -123,7 +182,8 @@ def network_dynamic(lists : list, patterns : list, json_dict : dict, domains : s
         text = fetch_url(url)
 
         for line in text.splitlines():
-            if re.search(r"\$.*\b(csp|generichide|popup|badfilter)\b", line):
+            # "@@...$redirect=" only turns a stand-in off; as an allow rule it would unblock the request
+            if re.search(r"\$.*\b(csp|generichide|popup|badfilter|redirect|redirect-rule)\b", line):
                 continue
 
             if line.startswith('@@'):
@@ -142,7 +202,15 @@ def network_dynamic(lists : list, patterns : list, json_dict : dict, domains : s
         s.difference_update(adult_third_party, adult_specific, general_social, easy_privacy_specific, easy_privacy_general)
 
 
+    # Addresses the list blocks, for "$redirect-rule" filters
+    blocked = {line.split('$', 1)[0] for group in (third_party, contains_all, misc, contains_image, customs, scripts)
+               for line in group}
+    blocked.update(line for _, line, _ in domain_line)
+    for key in ('adult_third_party', 'adult_specific', 'general_social_block', 'easyprivacy_specific', 'easyprivacy_general'):
+        blocked.update(line.split('$', 1)[0] for line in results.get(key))
+
     content = {
+        "standins" : standin_rules(redirects, redirect_rules, blocked),
         "3p" : sorted(third_party),
         "adult_3p" : sorted([annotate_modifier(line, True) for line in adult_third_party]),
         "adult_specific" : sorted(adult_specific),
