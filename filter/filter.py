@@ -207,6 +207,8 @@ def gen_filter(output=OUTPUT):
         f.write('\n'.join(dynamic_rules.get('scripts')) + '\n')
         f.write('!\n! misc.txt contains fonts, popups, media, images, sub- and document, all remaining resource types\n!\n')
         f.write('\n'.join(sorted( everything )) + '\n')
+        f.write('!\n! ad_standins.txt: ad files swapped for harmless stand-ins the extension ships ($redirect)\n!\n')
+        f.write('\n'.join(dynamic_rules.get('standins')) + '\n')
         f.write('!\n! custom_tracking_pattern.txt\n!\n')
         f.write('\n'.join(dynamic_rules.get('pattern')) + '\n')
         f.write('!\n! newsletter_general_block.txt\n!\n')

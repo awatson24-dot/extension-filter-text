@@ -151,3 +151,24 @@ def test_hiding_rules_chrome_cannot_use_are_left_out(monkeypatch):
     ])})
     rules = cosmetic_filter([("https://list.example/a.txt", "ads")])["ads"]["specific"]
     assert rules == ['example.com##.ad', 'example.com##div[data-x="{a}"]']
+
+
+def test_standin_filters_are_kept_when_the_extension_has_the_file():
+    from filter.network import standin_rules
+    kept = standin_rules(
+        redirects={
+            "||imasdk.googleapis.com/js/sdkloader/ima3.js$script,redirect=google-ima.js",
+            "||ads.example^$image,redirect=1x1.gif:5",
+            "||pop.example^$script,redirect=popads.net.js",          # no such stand-in
+        },
+        redirect_rules={
+            "||brightline.tv^$3p,xhr,redirect-rule=noop.json",       # blocked elsewhere
+            "||other.example^$xhr,redirect-rule=noop.json",          # not blocked: uBlock wouldn't redirect it
+        },
+        blocked={"||brightline.tv^"})
+    assert kept == [
+        "||ads.example^$image,redirect=1x1.gif:5",
+        "||brightline.tv^$3p,xhr,redirect=noop.json",
+        "||imasdk.googleapis.com/js/sdkloader/ima3.js$script,redirect=google-ima.js",
+    ]
+
