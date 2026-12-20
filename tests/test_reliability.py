@@ -194,3 +194,12 @@ def test_badfilter_switches_off_the_same_filter_in_any_spelling():
 
 def test_badfilter_lines_in_hiding_rules_are_not_targets():
     assert utils.badfilter_targets(["example.com##.ad$badfilter\n! ||x^$badfilter\n"]) == set()
+
+
+def test_hide_switches_are_collected_once():
+    from filter.network import hide_switches
+    found = hide_switches([
+        "@@||tvtoday.de^$ghide\n@@||a.example^$generichide,domain=a.example\n||ads.example^$generichide\n",
+        "@@||tvtoday.de^$ghide\n@@||b.example^$script\nexample.com#@#.ad\n@@||c.example^$elemhide\n",
+    ])
+    assert found == ["@@||a.example^$generichide,domain=a.example", "@@||c.example^$elemhide", "@@||tvtoday.de^$ghide"]

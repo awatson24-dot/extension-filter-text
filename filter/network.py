@@ -255,3 +255,20 @@ def just_anti_adblock(url):
         "block_anti" : sorted(anti_block),
         "third_anti": sorted(third_server)
     }
+
+
+# "@@||site^$generichide": turns the hiding rules for every site off on that site, because they
+# hide its real content ($specifichide: the site's own; $elemhide: all of them). The extension
+# reads these as hiding switches, not network rules.
+HIDE_SWITCH = re.compile(r'^@@[^#\s]*\$(?:[^$]*,)?(generichide|ghide|specifichide|shide|elemhide|ehide)(?:,|$)')
+
+
+def hide_switches(texts):
+    """The hiding switches in texts, each once."""
+    found = set()
+    for text in texts:
+        for line in text.splitlines():
+            line = line.strip()
+            if HIDE_SWITCH.match(line):
+                found.add(line)
+    return sorted(found)
