@@ -388,3 +388,63 @@ def exception_hosts(lines):
         if m and not (m.group(2) and 'domain=' in m.group(2)):
             hosts.add(m.group(1).lower())
     return hosts
+
+
+# ---- $badfilter: a filter that switches another one off ----
+#
+# "||ads.example^$third-party,badfilter" cancels "||ads.example^$third-party", in any list. List
+# maintainers use it to retire a filter that breaks sites, often from another list than the
+# one that has it (uBlock's unbreak.txt cancels EasyList filters, for instance).
+
+# Option spellings that mean the same thing
+OPTION_ALIASES = {
+    '3p': 'third-party', '1p': 'first-party', '~3p': '~third-party', '~1p': '~first-party',
+    'xhr': 'xmlhttprequest', '~xhr': '~xmlhttprequest', 'doc': 'document', 'frame': 'subdocument',
+    '~frame': '~subdocument', 'css': 'stylesheet', '~css': '~stylesheet', 'ghide': 'generichide',
+    'ehide': 'elemhide', 'from': 'domain',
+}
+
+
+def _is_network_filter(line):
+    return bool(line) and not line.startswith(('!', '[')) and not re.search(r'#[@?$%]?#|#@?\$#|#%#', line)
+
+
+def filter_key(line):
+    """A network filter in one spelling: options in order, aliases resolved, badfilter left out."""
+    line = line.strip()
+    if '$' not in line:
+        return line
+    pattern, options = line.rsplit('$', 1)
+    normalized = set()
+    for option in options.split(','):
+        option = option.strip()
+        if not option or option == 'badfilter':
+            continue
+        name, eq, value = option.partition('=')
+        name = OPTION_ALIASES.get(name, name)
+        if eq and name in ('domain', 'to', 'denyallow'):
+            value = '|'.join(sorted(value.split('|')))
+        normalized.add(name + eq + value)
+    return pattern + ('$' + ','.join(sorted(normalized)) if normalized else '')
+
+
+def badfilter_targets(texts):
+    """The filters the $badfilter lines in texts switch off, as filter_key()s."""
+    targets = set()
+    for text in texts:
+        for line in text.splitlines():
+            line = line.strip()
+            if _is_network_filter(line) and '$' in line and 'badfilter' in line.rsplit('$', 1)[1].split(','):
+                targets.add(filter_key(line))
+    return targets
+
+
+def drop_badfiltered(lines, targets):
+    """lines without the network filters that targets switch off. Returns (kept, dropped)."""
+    kept, dropped = [], []
+    for line in lines:
+        if targets and _is_network_filter(line.strip()) and filter_key(line) in targets:
+            dropped.append(line)
+        else:
+            kept.append(line)
+    return kept, dropped

@@ -172,3 +172,25 @@ def test_standin_filters_are_kept_when_the_extension_has_the_file():
         "||imasdk.googleapis.com/js/sdkloader/ima3.js$script,redirect=google-ima.js",
     ]
 
+
+
+def test_badfilter_switches_off_the_same_filter_in_any_spelling():
+    targets = utils.badfilter_targets([
+        "||ads.example^$3p,xhr,badfilter\n/1.gif?$badfilter\n||site.example^$domain=b.com|a.com,badfilter\n",
+    ])
+    lines = [
+        "! comment",
+        "||ads.example^$xmlhttprequest,third-party",        # same filter, other spelling and order
+        "||ads.example^$third-party",                         # different options: kept
+        "/1.gif?",
+        "/1.gif?$image",                                      # different options: kept
+        "||site.example^$domain=a.com|b.com",
+        "example.com##/1.gif?",                               # a hiding rule, never touched
+    ]
+    kept, dropped = utils.drop_badfiltered(lines, targets)
+    assert dropped == ["||ads.example^$xmlhttprequest,third-party", "/1.gif?", "||site.example^$domain=a.com|b.com"]
+    assert kept == ["! comment", "||ads.example^$third-party", "/1.gif?$image", "example.com##/1.gif?"]
+
+
+def test_badfilter_lines_in_hiding_rules_are_not_targets():
+    assert utils.badfilter_targets(["example.com##.ad$badfilter\n! ||x^$badfilter\n"]) == set()

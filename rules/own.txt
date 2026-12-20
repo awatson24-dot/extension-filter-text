@@ -1,5 +1,6 @@
 ! AD-Nante's own rules: fixes the source lists don't have yet. Read first, so these win over the
-! same rule in a source list. Hiding rules only (network rules go through the source lists).
+! same rule in a source list. Hiding rules, plus "$badfilter" lines: "||example.com^$third-party,badfilter"
+! switches that filter off wherever a source list has it.
 !
 ! YouTube: the ad box in the related-videos column. The source lists only hide it under certain
 ! parent elements, and YouTube's layout keeps changing; this element only ever holds ads.

@@ -9,7 +9,8 @@ from .network import network_dynamic, just_anti_adblock
 from .cookies import cookies_rules, cookie_static
 from .cosmetics import cosmetic_filter, HIDE_PARTS
 from .utils import further_remove, add_missing_modifier, SourceUnavailable, drop_covered_domains, \
-    whole_domain_hosts, exception_hosts
+    whole_domain_hosts, exception_hosts, fetch_url, badfilter_targets, drop_badfiltered
+from .network import UNBREAK_LIST
 from .checks import check_list, ListCheckFailed
 
 url_dict = {
@@ -22,6 +23,8 @@ url_dict = {
 ADGUARD_BASE = "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/platforms/extension/ublock/filters/2.txt"
 UBLOCK = "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/"
 OWN_RULES = "rules/own.txt"
+ANTI_ADBLOCK = "https://easylist-downloads.adblockplus.org/antiadblockfilters.txt"
+COOKIE_MONSTER = "https://secure.fanboy.co.nz/fanboy-cookiemonster.txt"
 
 # collection of different filter lists including AdGuard, Fanboy, uBlockOrigin uAssets and Yokoffing's filter lists.
 # network_dynamic reads these by position: [1] is Fanboy Ultimate, and exceptions come from the
@@ -139,7 +142,7 @@ def gen_filter(output=OUTPUT):
                                     domains= master_domain, min_prev= 0.005)
 
     # get cookie filters from Fanboy Cookie Monster
-    remove_cookies = cookies_rules(url= "https://secure.fanboy.co.nz/fanboy-cookiemonster.txt")
+    remove_cookies = cookies_rules(url= COOKIE_MONSTER)
 
     third_cookies = remove_cookies.get('third_party_cookies')
 
@@ -154,7 +157,7 @@ def gen_filter(output=OUTPUT):
     everything = further_remove(list1= dynamic_rules['misc'], list2= master_domain)
 
     # gets anti-block filters
-    remove_anti = just_anti_adblock(url= "https://easylist-downloads.adblockplus.org/antiadblockfilters.txt")
+    remove_anti = just_anti_adblock(url= ANTI_ADBLOCK)
 
     # updates the modifiers for third-party cookies
     third_cookies = [add_missing_modifier(f) for f in third_cookies]
@@ -231,6 +234,16 @@ def gen_filter(output=OUTPUT):
             rules = all_cosmetics[part]
             f.write(f'!\n! {section}.txt\n!\n')
             f.write(''.join(line + '\n' for kind in ('general', 'specific', 'allow') for line in rules[kind]))
+
+    # Filters a $badfilter line in any network source switches off, wherever they ended up
+    sources = filter_lists + [UNBREAK_LIST, ANTI_ADBLOCK, COOKIE_MONSTER, OWN_RULES]
+    targets = badfilter_targets(fetch_url(url) for url in sources)
+    with open(output + ".tmp", encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    kept, dropped = drop_badfiltered(lines, targets)
+    with open(output + ".tmp", "w", encoding="utf-8") as f:
+        f.write('\n'.join(kept) + '\n')
+    print(f"[i] {len(dropped)} filters switched off by $badfilter ({len(targets)} $badfilter lines)")
 
     os.replace(output + ".tmp", output)
 
