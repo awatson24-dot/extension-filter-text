@@ -218,3 +218,75 @@ def separate_filters(filters) -> tuple:
 
     return every_filters, doc_filters
 
+
+
+VALID_HOSTNAME = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]*[a-z][a-z0-9-]*")
+
+
+def split_plain_domains(entries, tracker_data, min_prev, tracking_sources=()):
+    """Sorts plain "||domain^" rules, given as (domain, line, source url), into:
+    common   - DuckDuckGo sees the domain on at least min_prev of sites
+    tracking - from a tracking source list (AdGuard Spyware)
+    ads      - everything else (ad servers, popunder and scam domains)
+    A domain is only kept once, in the first group it fits."""
+    common, tracking, ads = set(), set(), set()
+    for domain, line, source in entries:
+        domain = domain.lower()
+        # Wildcards ("||*.example.com^") and other non-hostnames can't go in a domain list
+        if not VALID_HOSTNAME.fullmatch(domain):
+            continue
+        prevalence = (tracker_data.get(domain) or {}).get('prevalence') or 0
+        if prevalence >= min_prev:
+            common.add(f"||{domain}^")
+        elif source in tracking_sources:
+            tracking.add(domain)
+        else:
+            ads.add(domain)
+    tracking -= ads
+    return {
+        'common': common,
+        'ads': sorted(ads),
+        'tracking': sorted(tracking),
+    }
+
+
+def parent_domains(domain):
+    """'a.b.example.com' -> ['b.example.com', 'example.com', 'com']"""
+    parts = domain.split('.')
+    return ['.'.join(parts[i:]) for i in range(1, len(parts))]
+
+
+def drop_covered_domains(domains, blocked, allowed=()):
+    """Domains whose rule would do nothing: a parent domain is already blocked (by this list or
+    another section), or the list has an exception for exactly that domain. Returns the rest as
+    "||domain^" lines, sorted."""
+    keep_set = set(domains)
+    allowed = set(allowed)
+    kept = []
+    for domain in sorted(keep_set):
+        if domain in allowed or domain in blocked:
+            continue
+        if any(parent in keep_set or parent in blocked for parent in parent_domains(domain)):
+            continue
+        kept.append(f"||{domain}^")
+    return kept
+
+
+def whole_domain_hosts(lines):
+    """Hosts blocked outright by a plain "||host^" line."""
+    hosts = set()
+    for line in lines:
+        m = re.fullmatch(r"\|\|([a-z0-9.-]+)\^", line.strip())
+        if m:
+            hosts.add(m.group(1).lower())
+    return hosts
+
+
+def exception_hosts(lines):
+    """Hosts with a plain "@@||host^" exception."""
+    hosts = set()
+    for line in lines:
+        m = re.fullmatch(r"@@\|\|([a-z0-9.-]+)\^(\$[a-z0-9,~-]*)?", line.strip())
+        if m and not (m.group(2) and 'domain=' in m.group(2)):
+            hosts.add(m.group(1).lower())
+    return hosts

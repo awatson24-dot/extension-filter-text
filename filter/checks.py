@@ -11,6 +11,7 @@ REQUIRED_SECTIONS = [
     "easyprivacy_general", "easyprivacy_specific", "adult_third_party", "adult_specific_block",
     "general_third_party", "script", "misc", "custom_tracking_pattern", "social_general_block",
     "anti_adblock_blocklist", "general_allowlist", "general_hide", "specific_hide",
+    "ad_servers", "tracking_servers",
 ]
 
 # The new list may not lose more than this share of the previous list's rules, overall or in
