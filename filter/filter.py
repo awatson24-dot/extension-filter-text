@@ -8,7 +8,8 @@ from datetime import datetime
 from .network import network_dynamic, just_anti_adblock
 from .cookies import cookies_rules, cookie_static
 from .cosmetics import cosmetic_filter
-from .utils import further_remove, add_missing_modifier, SourceUnavailable
+from .utils import further_remove, add_missing_modifier, SourceUnavailable, drop_covered_domains, \
+    whole_domain_hosts, exception_hosts
 from .checks import check_list, ListCheckFailed
 
 url_dict = {
@@ -132,6 +133,17 @@ def gen_filter(output=OUTPUT):
     # updates the modifiers for third-party cookies
     third_cookies = [add_missing_modifier(f) for f in third_cookies]
 
+    # Ad and tracking servers, minus any already blocked by a parent domain or by another
+    # section, and any the list makes an exception for
+    blocked_elsewhere = whole_domain_hosts(
+        list(master_domain) + [line for key in ('general_tracking', 'specific_tracking', 'adult_3p', 'adult_specific',
+                                                '3p', 'scripts', 'pattern', 'general_social_block')
+                               for line in dynamic_rules.get(key)])
+    allowed = exception_hosts(list(dynamic_rules.get('allow')) + list(remove_anti.get('allow_anti')))
+    ad_servers = drop_covered_domains(dynamic_rules['ad_servers'], blocked_elsewhere, allowed)
+    tracking_servers = drop_covered_domains(dynamic_rules['tracking_servers'],
+                                            blocked_elsewhere | {line[2:-1] for line in ad_servers}, allowed)
+
     # Written beside the output first, and only moved into place once the build is complete
     with open(output + ".tmp", "w", encoding= "utf-8") as f:
         f.write('! Title: ADNante Filter List\n')
@@ -161,6 +173,10 @@ def gen_filter(output=OUTPUT):
         f.write('\n'.join(dynamic_rules.get('3p')) + '\n')
         f.write('!\n! potential_trackers.txt contains trackers that are outside\n!\n')
         f.write('\n'.join(sorted( master_domain )) + '\n')
+        f.write('!\n! ad_servers.txt: ad, popunder and scam domains blocked outright\n!\n')
+        f.write('\n'.join(ad_servers) + '\n')
+        f.write('!\n! tracking_servers.txt: tracking domains blocked outright (AdGuard Tracking Protection)\n!\n')
+        f.write('\n'.join(tracking_servers) + '\n')
         f.write('!\n! script.txt\n!\n')
         f.write('\n'.join(dynamic_rules.get('scripts')) + '\n')
         f.write('!\n! misc.txt contains fonts, popups, media, images, sub- and document, all remaining resource types\n!\n')

@@ -1,8 +1,11 @@
 import requests
 import re #pattern
 from urllib.parse import urlparse
-from .utils import annotate_modifier, fetch_url, replace_doc_modifier, convert_denyallow_filter_to_exceptions, \
+from .utils import split_plain_domains, annotate_modifier, fetch_url, replace_doc_modifier, convert_denyallow_filter_to_exceptions, \
     remove_redundant_filters, get_filter, convert_all_document_everything
+
+
+SPYWARE_LIST = "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/filters/filter_3_Spyware/filter.txt"
 
 
 def network_dynamic(lists : list, patterns : list, json_dict : dict, domains : set, max_prev: float = 0.1 ,min_prev: float = 0.01) -> dict :
@@ -95,23 +98,19 @@ def network_dynamic(lists : list, patterns : list, json_dict : dict, domains : s
 
             elif line.startswith('||') and line.endswith('^') :
                 domain = line[2:-1]
-                domain_line.append((domain, line))
+                domain_line.append((domain, line, url))
 
 
     # removes duplicates in document seen in popups
     misc, doc = remove_redundant_filters(misc)
 
-    b = list(set([tuple(sorted(t)) for t in domain_line]))
-
     # Gets tracker radar for domain prevalence
     tracker_data = fetch_url(json_dict.get('duckduckgo'), json_mode= True)
 
-    for domain, line in b:
-        if domain in tracker_data:
-            prevalence = tracker_data[domain].get('prevalence')
-
-            if prevalence >= min_prev:
-                domains.add(line)
+    # Plain "||domain^" rules: the ones DuckDuckGo sees on many sites stay in potential_trackers;
+    # the rest go to ad_servers, or tracking_servers when they come from AdGuard's Spyware list
+    plain = split_plain_domains(domain_line, tracker_data, min_prev, tracking_sources=[SPYWARE_LIST])
+    domains.update(plain['common'])
 
     # gets allow filters
     for url in [lists[-1], lists[-2], lists[-3], lists[1], "https://easylist-downloads.adblockplus.org/antiadblockfilters.txt"]:
@@ -149,7 +148,9 @@ def network_dynamic(lists : list, patterns : list, json_dict : dict, domains : s
         "specific_tracking": sorted(easy_privacy_specific),
         "general_tracking": sorted(easy_privacy_general),
         "general_newsletter" : sorted([annotate_modifier(line, True) for line in results.get('general_newsletter')]),
-        "specific_newsletter" : sorted(results.get('specific_newsletter'))
+        "specific_newsletter" : sorted(results.get('specific_newsletter')),
+        "ad_servers": plain['ads'],
+        "tracking_servers": plain['tracking']
     }
 
     return content
