@@ -10,7 +10,8 @@ REQUIRED_SECTIONS = [
     "easylist_cookie_general_block", "easylist_cookie_specific_block", "easylist_cookie_thirdparty",
     "easyprivacy_general", "easyprivacy_specific", "adult_third_party", "adult_specific_block",
     "general_third_party", "script", "misc", "custom_tracking_pattern", "social_general_block",
-    "anti_adblock_blocklist", "general_allowlist", "general_hide", "specific_hide",
+    "anti_adblock_blocklist", "general_allowlist",
+    "ads_hide", "cookie_hide", "newsletter_hide", "social_hide", "annoyance_hide",
     "ad_servers", "tracking_servers",
 ]
 

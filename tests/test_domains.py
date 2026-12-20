@@ -49,3 +49,33 @@ def test_whole_domain_and_exception_hosts():
     assert whole_domain_hosts(["||ads.example^", "||ads.example^$third-party", "||x.example/path"]) == {"ads.example"}
     assert exception_hosts(["@@||good.example^", "@@||only.example^$domain=site.example", "@@||t.example^$third-party"]) \
         == {"good.example", "t.example"}
+
+
+# Hiding rules by part
+
+from filter import cosmetics
+
+
+def test_sections_map_to_parts():
+    assert cosmetics.part_for_section("easylist_cookie_general_hide.txt") == "cookies"
+    assert cosmetics.part_for_section("fanboy-addon/fanboy_social_general_hide.txt") == "social"
+    assert cosmetics.part_for_section("fanboy_newsletter_specific_hide.txt") == "newsletters"
+    assert cosmetics.part_for_section("fanboy_agegate_specific_hide.txt") == "annoyances"
+    assert cosmetics.part_for_section("easylist_adult/adult_specific_hide.txt") == "adult"
+    assert cosmetics.part_for_section("easylist/easylist_general_hide.txt") == "ads"
+
+
+def test_hiding_rules_are_sorted_into_parts_once(monkeypatch):
+    texts = {
+        "fanboy": "! *** easylist:easylist/easylist_general_hide.txt ***\n##.ad-box\n"
+                  "! easylist_cookie_general_hide.txt\n##.cookie-bar\nsite.example##.consent\nsite.example#@#.cookie-bar\n",
+        "adguard-cookies": "##.cookie-bar\n##.gdpr-popup\n||not-hiding.example^\n",
+    }
+    monkeypatch.setattr(cosmetics, "fetch_url", lambda url: texts[url])
+
+    parts = cosmetics.cosmetic_filter([("fanboy", None), ("adguard-cookies", "cookies")])
+
+    assert parts["ads"]["general"] == ["##.ad-box"]
+    assert parts["cookies"]["general"] == ["##.cookie-bar", "##.gdpr-popup"]
+    assert parts["cookies"]["specific"] == ["site.example##.consent"]
+    assert parts["cookies"]["allow"] == ["site.example#@#.cookie-bar"]
