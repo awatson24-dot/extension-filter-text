@@ -21,7 +21,9 @@ SECTION_MARKER = re.compile(r'^!\s*(?:\*\*\*\s*)?(?:[\w-]+:)?([\w./-]+\.txt)')
 
 # Syntax a Chrome extension can't use: HTML filtering (##^), rules for some paths only
 # (:matches-path) and XPath. Left out rather than carried as dead weight.
-UNSUPPORTED = re.compile(r'#@?#\^|:matches-path\(|:xpath\(')
+# Also AdGuard's CSS rules ("##.nav {top:0}") and :shadow(), which uBlock's syntax and Chrome
+# don't have: the extension can't use them, so they only take up room
+UNSUPPORTED = re.compile(r'#@?#\^|:matches-path\(|:xpath\(|#@?#[^+].*\s\{[^}]*\}\s*$|:shadow\(')
 
 
 def part_for_section(name):

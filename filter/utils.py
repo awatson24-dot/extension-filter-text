@@ -1,5 +1,6 @@
 from urllib.parse import urljoin
 import json
+import os
 import time
 
 import requests
@@ -111,6 +112,14 @@ def convert_denyallow_filter_to_exceptions(filter_string: str):
 def fetch_url(url, json_mode=False, attempts=3, timeout=60):
     """Downloads a source, retrying a few times. Raises SourceUnavailable if it fails or comes back
     empty, so a slow or broken source stops the build instead of silently leaving its rules out."""
+    if url not in _downloads and not url.startswith(('http://', 'https://')):
+        # A file in this repository, such as rules/own.txt
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), url)
+        try:
+            with open(path, encoding='utf-8') as f:
+                _downloads[url] = f.read()
+        except OSError as e:
+            raise SourceUnavailable(f"{url} could not be read: {e}")
     if url not in _downloads:
         last_error = None
         for attempt in range(1, attempts + 1):
