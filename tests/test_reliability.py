@@ -122,3 +122,32 @@ def test_includes_are_inlined_and_if_blocks_applied(monkeypatch):
     monkeypatch.setattr(list_utils, "_downloads", dict(files))
 
     assert list_utils.fetch_url("https://lists.example/f/main.txt").splitlines() == ["a", "b", "c", "z"]
+
+
+def test_own_rules_are_read_from_the_repository_and_win(monkeypatch):
+    from filter.cosmetics import cosmetic_filter
+    from filter.filter import OWN_RULES
+    monkeypatch.setattr(utils, "_downloads", {"https://list.example/a.txt": "youtube.com##ytd-ad-slot-renderer\nsite.example##.ad\n"})
+    rules = cosmetic_filter([(OWN_RULES, "ads"), ("https://list.example/a.txt", "annoyances")])
+    assert "youtube.com##ytd-ad-slot-renderer" in rules["ads"]["specific"]
+    # Kept once, in the part of the first source that has it
+    assert "youtube.com##ytd-ad-slot-renderer" not in rules["annoyances"]["specific"]
+    assert "site.example##.ad" in rules["annoyances"]["specific"]
+
+
+def test_a_missing_repository_file_stops_the_build(monkeypatch):
+    monkeypatch.setattr(utils, "_downloads", {})
+    with pytest.raises(utils.SourceUnavailable):
+        utils.fetch_url("rules/missing.txt")
+
+
+def test_hiding_rules_chrome_cannot_use_are_left_out(monkeypatch):
+    from filter.cosmetics import cosmetic_filter
+    monkeypatch.setattr(utils, "_downloads", {"https://list.example/a.txt": "\n".join([
+        "abcnews.com##.navigation--has-subnav {top:0;}",
+        "example.com##body[class]:shadow(div[id])",
+        "example.com##.ad",
+        'example.com##div[data-x="{a}"]',
+    ])})
+    rules = cosmetic_filter([("https://list.example/a.txt", "ads")])["ads"]["specific"]
+    assert rules == ['example.com##.ad', 'example.com##div[data-x="{a}"]']

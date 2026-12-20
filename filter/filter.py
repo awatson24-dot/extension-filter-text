@@ -21,6 +21,7 @@ url_dict = {
 # in AD-Nante. From AdGuard's GitHub copy, since filters.adtidy.org turns away busy clients.
 ADGUARD_BASE = "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/platforms/extension/ublock/filters/2.txt"
 UBLOCK = "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/"
+OWN_RULES = "rules/own.txt"
 
 # collection of different filter lists including AdGuard, Fanboy, uBlockOrigin uAssets and Yokoffing's filter lists.
 # network_dynamic reads these by position: [1] is Fanboy Ultimate, and exceptions come from the
@@ -42,6 +43,8 @@ filter_lists = [
 # Hiding rules: (url, part). Fanboy Ultimate is sorted by its own sections; AdGuard's
 # annoyance filters are taken one by one, so cookie notices and widgets land in their parts.
 cosmetics = [
+    # AD-Nante's own hiding rules, first so they win over the same rule elsewhere
+    (OWN_RULES, "ads"),
     ("https://www.fanboy.co.nz/r/fanboy-ultimate.txt", None),
     # uBlock Origin's own lists and AdGuard Base hold the site fixes (scriptlets) for YouTube
     # and other sites that fight blockers; unbreak.txt holds exceptions for sites lists break
