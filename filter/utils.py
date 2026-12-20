@@ -1,5 +1,16 @@
+import json
+import time
+
 import requests
 import re #pattern
+
+
+class SourceUnavailable(Exception):
+    """A source list could not be downloaded. The build stops rather than publish a list without it."""
+
+
+# Each source is downloaded once per build, so every step sees the same copy
+_downloads = {}
 
 all_network_types = []
 def annotate_modifier(line, force_third_party=False):
@@ -96,14 +107,34 @@ def convert_denyallow_filter_to_exceptions(filter_string: str):
 
     return allow_set, block_set
 
-def fetch_url(url, json_mode=False):
+def fetch_url(url, json_mode=False, attempts=3, timeout=60):
+    """Downloads a source, retrying a few times. Raises SourceUnavailable if it fails or comes back
+    empty, so a slow or broken source stops the build instead of silently leaving its rules out."""
+    if url not in _downloads:
+        last_error = None
+        for attempt in range(1, attempts + 1):
+            try:
+                res = requests.get(url, timeout=timeout)
+                res.raise_for_status()
+                if not res.text.strip():
+                    raise SourceUnavailable(f"{url} returned an empty file")
+                _downloads[url] = res.text
+                break
+            except (requests.RequestException, SourceUnavailable) as e:
+                last_error = e
+                print(f"[!] Attempt {attempt} to fetch {url} failed: {e}")
+                if attempt < attempts:
+                    time.sleep(5 * attempt)
+        else:
+            raise SourceUnavailable(f"Could not download {url}: {last_error}")
+
+    text = _downloads[url]
+    if not json_mode:
+        return text
     try:
-        res = requests.get(url, timeout=10)
-        res.raise_for_status()
-        return res.json() if json_mode else res.text
-    except requests.RequestException as e:
-        print(f"[!] Failed to fetch {url}: {e}")
-        return {} if json_mode else ""
+        return json.loads(text)
+    except ValueError as e:
+        raise SourceUnavailable(f"{url} is not valid JSON: {e}")
 
 def further_remove(list1: list, list2: set):
     return {

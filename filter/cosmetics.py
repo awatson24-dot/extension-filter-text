@@ -10,8 +10,6 @@ def cosmetic_filter(lists):
     for url in lists :
 
         content = fetch_url(url)
-        if not content:
-            continue
 
         for line in content.splitlines():
             if line.startswith('!'):
