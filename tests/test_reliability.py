@@ -98,3 +98,27 @@ def test_normal_day_to_day_changes_pass():
 def test_section_counts_ignore_comments_and_blank_lines():
     text = "! Title\n!\n! misc.txt\n!\n||a.example^\n\n! a comment\n||b.example^\n"
     assert section_counts(text) == {"misc": 2}
+
+
+# "!#if" and "!#include" in uBlock Origin and AdGuard lists
+
+from filter import utils as list_utils
+
+
+def test_directives_follow_adnante(monkeypatch):
+    assert list_utils.directive_true("env_chromium && !env_mobile")
+    assert not list_utils.directive_true("env_firefox")
+    assert not list_utils.directive_true("(adguard_app_ios || adguard_ext_safari)")
+    assert list_utils.directive_true("(!adguard_app_windows && !adguard_app_mac)")
+    assert not list_utils.directive_true("cap_html_filtering")
+
+
+def test_includes_are_inlined_and_if_blocks_applied(monkeypatch):
+    files = {
+        "https://lists.example/f/main.txt": "a\n!#include part.txt\n!#if env_mobile\n!#include mobile.txt\n!#endif\nz",
+        "https://lists.example/f/part.txt": "b\n!#if env_firefox\nfirefox-only\n!#else\nc\n!#endif",
+        "https://lists.example/f/mobile.txt": "mobile-only",
+    }
+    monkeypatch.setattr(list_utils, "_downloads", dict(files))
+
+    assert list_utils.fetch_url("https://lists.example/f/main.txt").splitlines() == ["a", "b", "c", "z"]

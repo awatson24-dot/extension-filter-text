@@ -1,3 +1,4 @@
+from urllib.parse import urljoin
 import json
 import time
 
@@ -130,11 +131,99 @@ def fetch_url(url, json_mode=False, attempts=3, timeout=60):
 
     text = _downloads[url]
     if not json_mode:
-        return text
+        return preprocess(text, url)
     try:
         return json.loads(text)
     except ValueError as e:
         raise SourceUnavailable(f"{url} is not valid JSON: {e}")
+
+# What AD-Nante is, for "!#if" blocks in uBlock Origin and AdGuard lists: a Chromium MV3
+# extension that understands uBlock's syntax and works like uBlock Origin Lite. Anything not
+# named here (Firefox, Safari, mobile, AdGuard apps, HTML filtering...) is false.
+LIST_ENV = {
+    'env_chromium': True, 'env_mv3': True, 'cap_user_stylesheet': True,
+    'ext_ublock': True, 'ext_ubol': True,
+}
+_DIRECTIVE_TOKEN = re.compile(r'!|&&|\|\||\(|\)|[A-Za-z_][\w-]*')
+MAX_INCLUDE_DEPTH = 3
+
+
+def directive_true(expression, env=LIST_ENV):
+    """Evaluates the condition of "!#if": names, !, &&, || and parentheses."""
+    tokens = _DIRECTIVE_TOKEN.findall(expression)
+    pos = 0
+
+    def peek():
+        return tokens[pos] if pos < len(tokens) else None
+
+    def take():
+        nonlocal pos
+        pos += 1
+        return tokens[pos - 1]
+
+    def either():
+        value = both()
+        while peek() == '||':
+            take()
+            value = both() or value
+        return value
+
+    def both():
+        value = single()
+        while peek() == '&&':
+            take()
+            value = single() and value
+        return value
+
+    def single():
+        token = take() if peek() else None
+        if token == '!':
+            return not single()
+        if token == '(':
+            value = either()
+            if peek() == ')':
+                take()
+            return value
+        return bool(env.get(token, False)) if token else False
+
+    return either() if tokens else False
+
+
+def preprocess(text, url, depth=0):
+    """Applies "!#if / !#else / !#endif" for AD-Nante (see LIST_ENV), and replaces
+    "!#include file.txt" with that file, fetched beside the list."""
+    out = []
+    stack = []   # whether each open block is active
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith('!#if'):
+            stack.append(directive_true(stripped[4:]) and all(stack))
+            continue
+        if stripped.startswith('!#else'):
+            if stack:
+                parent = all(stack[:-1])
+                stack[-1] = parent and not stack[-1]
+            continue
+        if stripped.startswith('!#endif'):
+            if stack:
+                stack.pop()
+            continue
+        if not all(stack):
+            continue
+        if stripped.startswith('!#include'):
+            name = stripped[len('!#include'):].strip()
+            if depth < MAX_INCLUDE_DEPTH and name and '..' not in name:
+                child = urljoin(url, name)
+                out.append(preprocess(_download_only(child), child, depth + 1))
+            continue
+        out.append(line)
+    return '\n'.join(out)
+
+
+def _download_only(url):
+    fetch_url(url)
+    return _downloads[url]
+
 
 def further_remove(list1: list, list2: set):
     return {

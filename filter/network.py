@@ -5,6 +5,9 @@ from .utils import split_plain_domains, annotate_modifier, fetch_url, replace_do
     remove_redundant_filters, get_filter, convert_all_document_everything
 
 
+# uBlock Origin's exceptions for sites that lists break
+UNBREAK_LIST = "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/unbreak.txt"
+
 SPYWARE_LIST = "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/filters/filter_3_Spyware/filter.txt"
 
 
@@ -60,7 +63,9 @@ def network_dynamic(lists : list, patterns : list, json_dict : dict, domains : s
 
             # Not needed for right now
             if (
-                    "@@" in line or line.startswith(('!', '##', '/\\', '$', '/:', '/(', '/^', '/[', '<a', '<meta')) or
+                    # "||*..." has no host to anchor to; Chrome refuses it, and every refused rule
+                    # costs a slow retry when the extension loads its rules
+                    "@@" in line or line.startswith(('!', '##', '/\\', '$', '/:', '/(', '/^', '/[', '<a', '<meta', '||*')) or
                     '##' in line or 'badfilter' in line or '/[' in line or 'replace' in line or 'redirect=' in line or
                     'inline-script' in line or '$$' in line or '$/$' in line or 'redirect-rule=' in line or
                     'permissions=' in line or 'ipaddress=' in line or 'method=' in line
@@ -113,7 +118,8 @@ def network_dynamic(lists : list, patterns : list, json_dict : dict, domains : s
     domains.update(plain['common'])
 
     # gets allow filters
-    for url in [lists[-1], lists[-2], lists[-3], lists[1], "https://easylist-downloads.adblockplus.org/antiadblockfilters.txt"]:
+    for url in [lists[-1], lists[-2], lists[-3], lists[1], "https://easylist-downloads.adblockplus.org/antiadblockfilters.txt",
+                UNBREAK_LIST]:
         text = fetch_url(url)
 
         for line in text.splitlines():

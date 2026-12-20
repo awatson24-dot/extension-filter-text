@@ -17,10 +17,20 @@ url_dict = {
         "malicious" : "https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-agh.txt"
         }
 
-# collection of different filter lists including AdGuard, Fanboy, uBlockOrigin uAssets and Yokoffing's filter lists
+# AdGuard Base in uBlock Origin's syntax: AdGuard's own (#%#//scriptlet, $jsonprune...) can't run
+# in AD-Nante. From AdGuard's GitHub copy, since filters.adtidy.org turns away busy clients.
+ADGUARD_BASE = "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/platforms/extension/ublock/filters/2.txt"
+UBLOCK = "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/"
+
+# collection of different filter lists including AdGuard, Fanboy, uBlockOrigin uAssets and Yokoffing's filter lists.
+# network_dynamic reads these by position: [1] is Fanboy Ultimate, and exceptions come from the
+# last three, so new sources go in the middle.
 filter_lists = [
-    "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/filters/filter_2_Base/filter.txt",
+    ADGUARD_BASE,
     "https://www.fanboy.co.nz/r/fanboy-ultimate.txt",
+    UBLOCK + "filters.txt",
+    UBLOCK + "privacy.txt",
+    UBLOCK + "quick-fixes.txt",
     "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/filters/filter_3_Spyware/filter.txt",
     "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/resource-abuse.txt",
     "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/badware.txt",
@@ -33,6 +43,13 @@ filter_lists = [
 # annoyance filters are taken one by one, so cookie notices and widgets land in their parts.
 cosmetics = [
     ("https://www.fanboy.co.nz/r/fanboy-ultimate.txt", None),
+    # uBlock Origin's own lists and AdGuard Base hold the site fixes (scriptlets) for YouTube
+    # and other sites that fight blockers; unbreak.txt holds exceptions for sites lists break
+    (UBLOCK + "filters.txt", "ads"),
+    (UBLOCK + "quick-fixes.txt", "ads"),
+    (UBLOCK + "privacy.txt", "ads"),
+    (UBLOCK + "unbreak.txt", "ads"),
+    (ADGUARD_BASE, "ads"),
     ("https://easylist-downloads.adblockplus.org/antiadblockfilters.txt", "anti_adblock"),
     ("https://filters.adtidy.org/extension/ublock/filters/18_optimized.txt", "cookies"),        # Cookie Notices
     ("https://filters.adtidy.org/extension/ublock/filters/19_optimized.txt", "annoyances"),     # Popups

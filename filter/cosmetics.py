@@ -19,6 +19,11 @@ HIDE_PARTS = {
 SECTION_MARKER = re.compile(r'^!\s*(?:\*\*\*\s*)?(?:[\w-]+:)?([\w./-]+\.txt)')
 
 
+# Syntax a Chrome extension can't use: HTML filtering (##^), rules for some paths only
+# (:matches-path) and XPath. Left out rather than carried as dead weight.
+UNSUPPORTED = re.compile(r'#@?#\^|:matches-path\(|:xpath\(')
+
+
 def part_for_section(name):
     """The part a source list's section belongs to, from its file name."""
     name = name.lower()
@@ -56,7 +61,7 @@ def cosmetic_filter(sources):
             if marker and fixed_part is None:
                 part = part_for_section(marker.group(1))
                 continue
-            if line.startswith('!') or line in seen:
+            if line.startswith('!') or line in seen or UNSUPPORTED.search(line):
                 continue
 
             if line.startswith('##'):
