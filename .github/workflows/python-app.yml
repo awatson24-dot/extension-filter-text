@@ -1,50 +1,73 @@
-# This workflow will install Python dependencies, run tests and lint with a single version of Python
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-python
+# Builds the filter list every day and publishes it to public/adnante-filter.txt.
+# If a source can't be downloaded, or the new list fails its checks (filter/checks.py),
+# the run fails and yesterday's list stays published.
 
 name: Filter Text Build
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: "15 3 * * *" 
+    - cron: "15 3 * * *"
+  push:
+    branches-ignore: [main]
+    paths: ["filter/**", "tests/**", "requirements.txt", ".github/workflows/**"]
 
 permissions:
   contents: write
 
+# Two builds at once could both try to push
+concurrency:
+  group: filter-build
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
-      
+      uses: actions/checkout@v5
+
     - name: Set up Python
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@v6
       with:
-        python-version: "3.x"
-        
+        python-version: "3.12"
+
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-    - name: Run filter and capture output
-      run: |
-        # run as a module so relative imports work
-        python -m filter.filter > adnante-filter.txt
-    
+        pip install -r requirements.txt
+
+    - name: Run tests
+      run: python -m pytest -q tests
+
+    # The script writes adnante-filter.txt itself; its messages go to the log, not the list
+    - name: Build the list
+      if: github.event_name != 'push'
+      run: python -m filter.filter
+
     - name: Upload artifact (adnante-filter.txt)
+      if: github.event_name != 'push'
       uses: actions/upload-artifact@v4
       with:
         name: filter-output
         path: adnante-filter.txt
-    
+
     - name: Commit generated files
+      if: github.event_name != 'push'
       run: |
+        mkdir -p public
+        # Skips the commit when only the "Updated:" date changed
+        if [ -f public/adnante-filter.txt ] && diff -q \
+            <(grep -v '^! Updated:' public/adnante-filter.txt) \
+            <(grep -v '^! Updated:' adnante-filter.txt) > /dev/null; then
+          echo "No rule changes since the last build"
+          exit 0
+        fi
+        cp adnante-filter.txt public/adnante-filter.txt
         git config user.name "github-actions[bot]"
         git config user.email "github-actions[bot]@users.noreply.github.com"
-        mkdir -p public
-        cp adnante-filter.txt public/adnante-filter.txt
         git add public/adnante-filter.txt
-        git commit -m "Update adnante-filter.txt" || echo "No changes to commit"
+        git commit -m "Update adnante-filter.txt"
         git push

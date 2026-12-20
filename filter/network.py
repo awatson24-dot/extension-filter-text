@@ -37,8 +37,6 @@ def network_dynamic(lists : list, patterns : list, json_dict : dict, domains : s
     for url in lists :
 
         content = fetch_url(url)
-        if not content:
-            continue
 
         current_key, end_marker = None, None
         for line in content.splitlines():
@@ -161,9 +159,6 @@ def just_anti_adblock(url):
 
     anti_allow, anti_block, third_server = set(), set(), set()
     content = fetch_url(url)
-
-    if not content:
-        return
 
     for line in content.splitlines():
 

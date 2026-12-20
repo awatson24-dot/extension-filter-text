@@ -1,7 +1,6 @@
-import requests
 import re
 
-import requests
+from .utils import fetch_url
 
 def cookies_rules(url):
     results = {
@@ -16,17 +15,12 @@ def cookies_rules(url):
         ("! easylist_cookie_specific_block.txt", "! easylist_cookie_specific_hide.txt") : "specific_block"
     }
 
-    try:
-        response = requests.get(url, timeout=10)
-        response.raise_for_status()
-    except requests.RequestException as e:
-        print(f"Unable to fetch list {url} : {e}")
-        return
+    text = fetch_url(url)
 
     current_key = None
     end_marker = None
 
-    for line in response.text.splitlines():
+    for line in text.splitlines():
 
         # Check for start of a section
         for (start, end), key in section_ranges.items():

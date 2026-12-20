@@ -1,12 +1,15 @@
-# This is a sample Python script.
-import json
+# Builds adnante-filter.txt from the source lists below. Run from the repository root:
+#   python -m filter.filter
+import os
 import re
+import sys
 
 from datetime import datetime
 from .network import network_dynamic, just_anti_adblock
 from .cookies import cookies_rules, cookie_static
 from .cosmetics import cosmetic_filter
-from .utils import further_remove, add_missing_modifier
+from .utils import further_remove, add_missing_modifier, SourceUnavailable
+from .checks import check_list, ListCheckFailed
 
 url_dict = {
         "phishing" : "https://malware-filter.gitlab.io/malware-filter/phishing-filter-agh.txt",
@@ -97,7 +100,11 @@ valid_jsons = {
     "urlhaus_db" : "https://urlhaus.abuse.ch/downloads/json_online/"
 }
 
-def gen_filter():
+OUTPUT = "adnante-filter.txt"
+PUBLISHED = os.path.join("public", "adnante-filter.txt")
+
+
+def gen_filter(output=OUTPUT):
     # global set for all domain
     master_domain = set()
 
@@ -125,7 +132,8 @@ def gen_filter():
     # updates the modifiers for third-party cookies
     third_cookies = [add_missing_modifier(f) for f in third_cookies]
 
-    with open("adnante-filter.txt", "w", encoding= "utf-8") as f:
+    # Written beside the output first, and only moved into place once the build is complete
+    with open(output + ".tmp", "w", encoding= "utf-8") as f:
         f.write('! Title: ADNante Filter List\n')
         f.write('! Description: A compilation of commonly used block list in one file to comply with limits\n')
         f.write('! Homepage: https://github.com/awatson24-dot/extension-filter-text\n')
@@ -180,9 +188,25 @@ def gen_filter():
         f.write('!\n! allowlist_hide.txt\n!\n')
         f.write('\n'.join(all_cosmetics.get('allow_cosmetic')))
 
+    os.replace(output + ".tmp", output)
 
-# print(example('https://en.wikipedia.org/wiki/History_of_Python')[1])
 
-gen_filter()
+def main():
+    try:
+        gen_filter(OUTPUT)
+        with open(OUTPUT, encoding="utf-8") as f:
+            new_text = f.read()
+        previous_text = None
+        if os.path.exists(PUBLISHED):
+            with open(PUBLISHED, encoding="utf-8") as f:
+                previous_text = f.read()
+        for line in check_list(new_text, previous_text):
+            print(line)
+    except (SourceUnavailable, ListCheckFailed) as e:
+        # The published list stays as it was; the workflow run fails and shows this message
+        print(f"[!] Build stopped, nothing published: {e}", file=sys.stderr)
+        sys.exit(1)
 
-# See PyCharm help at https://www.jetbrains.com/help/pycharm/
+
+if __name__ == "__main__":
+    main()
