@@ -7,7 +7,7 @@ import sys
 from datetime import datetime
 from .network import network_dynamic, just_anti_adblock
 from .cookies import cookies_rules, cookie_static
-from .cosmetics import cosmetic_filter
+from .cosmetics import cosmetic_filter, HIDE_PARTS
 from .utils import further_remove, add_missing_modifier, SourceUnavailable, drop_covered_domains, \
     whole_domain_hosts, exception_hosts
 from .checks import check_list, ListCheckFailed
@@ -29,11 +29,17 @@ filter_lists = [
     "https://raw.githubusercontent.com/theel0ja/CrapBlock/master/block-googlefonts.txt"
 ]
 
+# Hiding rules: (url, part). Fanboy Ultimate is sorted by its own sections; AdGuard's
+# annoyance filters are taken one by one, so cookie notices and widgets land in their parts.
 cosmetics = [
-    "https://www.fanboy.co.nz/r/fanboy-ultimate.txt",
-    "https://easylist-downloads.adblockplus.org/antiadblockfilters.txt",
-    "https://filters.adtidy.org/extension/ublock/filters/14_optimized.txt",
-    "https://raw.githubusercontent.com/yokoffing/filterlists/refs/heads/main/annoyance_list.txt"
+    ("https://www.fanboy.co.nz/r/fanboy-ultimate.txt", None),
+    ("https://easylist-downloads.adblockplus.org/antiadblockfilters.txt", "anti_adblock"),
+    ("https://filters.adtidy.org/extension/ublock/filters/18_optimized.txt", "cookies"),        # Cookie Notices
+    ("https://filters.adtidy.org/extension/ublock/filters/19_optimized.txt", "annoyances"),     # Popups
+    ("https://filters.adtidy.org/extension/ublock/filters/20_optimized.txt", "annoyances"),     # Mobile App Banners
+    ("https://filters.adtidy.org/extension/ublock/filters/21_optimized.txt", "annoyances"),     # Other Annoyances
+    ("https://filters.adtidy.org/extension/ublock/filters/22_optimized.txt", "social"),         # Widgets
+    ("https://raw.githubusercontent.com/yokoffing/filterlists/refs/heads/main/annoyance_list.txt", "annoyances"),
 ]
 
 custom_js_patterns = [
@@ -118,7 +124,7 @@ def gen_filter(output=OUTPUT):
     third_cookies = remove_cookies.get('third_party_cookies')
 
     # get cosmetic filters from Fanboy Ultimate List
-    all_cosmetics = cosmetic_filter(lists= cosmetics)
+    all_cosmetics = cosmetic_filter(cosmetics)
 
     # remove cookie repetition from dynamic rules
     dynamic_rules['3p'] = [item for item in dynamic_rules.get('3p') if item not in remove_cookies.get('third_party_cookies')]
@@ -197,12 +203,12 @@ def gen_filter(output=OUTPUT):
         f.write('\n'.join(remove_anti.get('allow_anti')) + '\n')
         f.write('!\n! general_allowlist.txt\n!\n')
         f.write('\n'.join(dynamic_rules.get('allow')) + '\n')
-        f.write('!\n! general_hide.txt\n!\n')
-        f.write('\n'.join(all_cosmetics.get('general_hide')) + '\n')
-        f.write('!\n! specific_hide.txt\n!\n')
-        f.write('\n'.join(all_cosmetics.get('specific_hide')) + '\n')
-        f.write('!\n! allowlist_hide.txt\n!\n')
-        f.write('\n'.join(all_cosmetics.get('allow_cosmetic')))
+        # Hiding rules, one section per part: rules for every site, then site-specific
+        # rules, then exceptions
+        for part, section in HIDE_PARTS.items():
+            rules = all_cosmetics[part]
+            f.write(f'!\n! {section}.txt\n!\n')
+            f.write(''.join(line + '\n' for kind in ('general', 'specific', 'allow') for line in rules[kind]))
 
     os.replace(output + ".tmp", output)
 
