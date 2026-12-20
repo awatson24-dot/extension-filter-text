@@ -12,7 +12,7 @@ REQUIRED_SECTIONS = [
     "general_third_party", "script", "misc", "custom_tracking_pattern", "social_general_block",
     "anti_adblock_blocklist", "general_allowlist",
     "ads_hide", "cookie_hide", "newsletter_hide", "social_hide", "annoyance_hide",
-    "ad_servers", "tracking_servers", "ad_standins",
+    "ad_servers", "tracking_servers", "ad_standins", "hide_switches",
 ]
 
 # The new list may not lose more than this share of the previous list's rules, overall or in

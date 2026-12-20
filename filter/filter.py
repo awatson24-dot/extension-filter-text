@@ -10,7 +10,7 @@ from .cookies import cookies_rules, cookie_static
 from .cosmetics import cosmetic_filter, HIDE_PARTS
 from .utils import further_remove, add_missing_modifier, SourceUnavailable, drop_covered_domains, \
     whole_domain_hosts, exception_hosts, fetch_url, badfilter_targets, drop_badfiltered
-from .network import UNBREAK_LIST
+from .network import UNBREAK_LIST, hide_switches
 from .checks import check_list, ListCheckFailed
 
 url_dict = {
@@ -228,6 +228,9 @@ def gen_filter(output=OUTPUT):
         f.write('\n'.join(remove_anti.get('allow_anti')) + '\n')
         f.write('!\n! general_allowlist.txt\n!\n')
         f.write('\n'.join(dynamic_rules.get('allow')) + '\n')
+        f.write('!\n! hide_switches.txt: sites where hiding rules hide real content ($generichide, $elemhide)\n!\n')
+        f.write('\n'.join(hide_switches(fetch_url(url) for url in
+                                         filter_lists + [UNBREAK_LIST, ANTI_ADBLOCK, OWN_RULES])) + '\n')
         # Hiding rules, one section per part: rules for every site, then site-specific
         # rules, then exceptions
         for part, section in HIDE_PARTS.items():
