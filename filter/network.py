@@ -272,3 +272,21 @@ def hide_switches(texts):
             if HIDE_SWITCH.match(line):
                 found.add(line)
     return sorted(found)
+
+
+# "$removeparam=fbclid": takes a tracking tag off addresses before they load. Exceptions
+# ("@@...$removeparam") are kept with them. The extension turns these into Chrome redirect
+# rules; ones whose value is a regex can't be, but are kept for other blockers that read the list.
+REMOVEPARAM = re.compile(r'^(@@)?[^#\s]*\$(?:[^$]*,)?(?:removeparam|queryprune)(?:=|,|$)')
+
+
+def tracking_tags(texts, elsewhere=()):
+    """The $removeparam filters in texts, each once, without ones already in elsewhere."""
+    skip = set(elsewhere)
+    found = set()
+    for text in texts:
+        for line in text.splitlines():
+            line = line.strip()
+            if REMOVEPARAM.match(line) and line not in skip:
+                found.add(line)
+    return sorted(found)

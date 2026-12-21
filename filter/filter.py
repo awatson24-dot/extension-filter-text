@@ -10,7 +10,7 @@ from .cookies import cookies_rules, cookie_static
 from .cosmetics import cosmetic_filter, HIDE_PARTS
 from .utils import further_remove, add_missing_modifier, SourceUnavailable, drop_covered_domains, \
     whole_domain_hosts, exception_hosts, fetch_url, badfilter_targets, drop_badfiltered
-from .network import UNBREAK_LIST, hide_switches
+from .network import UNBREAK_LIST, hide_switches, tracking_tags
 from .checks import check_list, ListCheckFailed
 
 url_dict = {
@@ -25,6 +25,9 @@ UBLOCK = "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/
 OWN_RULES = "rules/own.txt"
 ANTI_ADBLOCK = "https://easylist-downloads.adblockplus.org/antiadblockfilters.txt"
 COOKIE_MONSTER = "https://secure.fanboy.co.nz/fanboy-cookiemonster.txt"
+# AdGuard URL Tracking filter: tracking tags ($removeparam) taken off addresses. From AdGuard's
+# GitHub copy, like AdGuard Base.
+URL_TRACKING = "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/platforms/extension/ublock/filters/17_optimized.txt"
 
 # collection of different filter lists including AdGuard, Fanboy, uBlockOrigin uAssets and Yokoffing's filter lists.
 # network_dynamic reads these by position: [1] is Fanboy Ultimate, and exceptions come from the
@@ -228,6 +231,10 @@ def gen_filter(output=OUTPUT):
         f.write('\n'.join(remove_anti.get('allow_anti')) + '\n')
         f.write('!\n! general_allowlist.txt\n!\n')
         f.write('\n'.join(dynamic_rules.get('allow')) + '\n')
+        # Tracking tags in links, without the $removeparam filters already in other sections
+        written = [line for key in dynamic_rules for line in dynamic_rules[key] if isinstance(line, str)]
+        f.write('!\n! url_tracking.txt: tracking tags taken off addresses ($removeparam, AdGuard URL Tracking)\n!\n')
+        f.write('\n'.join(tracking_tags([fetch_url(URL_TRACKING)], elsewhere=written)) + '\n')
         f.write('!\n! hide_switches.txt: sites where hiding rules hide real content ($generichide, $elemhide)\n!\n')
         f.write('\n'.join(hide_switches(fetch_url(url) for url in
                                          filter_lists + [UNBREAK_LIST, ANTI_ADBLOCK, OWN_RULES])) + '\n')
@@ -239,7 +246,7 @@ def gen_filter(output=OUTPUT):
             f.write(''.join(line + '\n' for kind in ('general', 'specific', 'allow') for line in rules[kind]))
 
     # Filters a $badfilter line in any network source switches off, wherever they ended up
-    sources = filter_lists + [UNBREAK_LIST, ANTI_ADBLOCK, COOKIE_MONSTER, OWN_RULES]
+    sources = filter_lists + [UNBREAK_LIST, ANTI_ADBLOCK, COOKIE_MONSTER, OWN_RULES, URL_TRACKING]
     targets = badfilter_targets(fetch_url(url) for url in sources)
     with open(output + ".tmp", encoding="utf-8") as f:
         lines = f.read().splitlines()
