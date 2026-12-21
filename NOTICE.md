@@ -11,7 +11,7 @@ credit given below. Each source keeps its own licence.
 | [EasyList, EasyPrivacy, EasyList Cookie, Fanboy's Annoyance, Social and Newsletter lists](https://easylist.to/) (via [Fanboy Ultimate](https://www.fanboy.co.nz/)) | Ads, trackers, cookie notices, annoyances, cosmetic filters | GPLv3 or CC BY-SA 3.0, at your option. Attribution: "The EasyList authors (https://easylist.to/)". [Licence](https://easylist.to/pages/licence.html) |
 | [Adblock Warning Removal List](https://github.com/easylist/antiadblockfilters) | Anti-adblock filters | Same as EasyList |
 | [Fanboy's Cookie Monster](https://secure.fanboy.co.nz/fanboy-cookiemonster.txt), [Fanboy's Anti-thirdparty Fonts](https://fanboy.co.nz/fanboy-antifonts.txt) | Cookie notices, third-party fonts | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
-| [AdGuard Base, Spyware and Annoyances filters](https://github.com/AdguardTeam/AdguardFilters) | Ads, trackers, annoyances | [GPLv3](https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE) |
+| [AdGuard Base, Spyware, Annoyances and URL Tracking filters](https://github.com/AdguardTeam/AdguardFilters) | Ads, trackers, annoyances, tracking tags in links | [GPLv3](https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE) |
 | [uBlock Origin filters: Resource abuse, Badware risks](https://github.com/uBlockOrigin/uAssets) | Miners, badware | [GPLv3](https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE) |
 | [yokoffing's filter lists](https://github.com/yokoffing/filterlists) (third-party fonts, annoyances) | Fonts, annoyances | No license published |
 | [CrapBlock: Block Google Fonts](https://github.com/theel0ja/CrapBlock) | Fonts | No license published |

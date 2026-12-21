@@ -203,3 +203,13 @@ def test_hide_switches_are_collected_once():
         "@@||tvtoday.de^$ghide\n@@||b.example^$script\nexample.com#@#.ad\n@@||c.example^$elemhide\n",
     ])
     assert found == ["@@||a.example^$generichide,domain=a.example", "@@||c.example^$elemhide", "@@||tvtoday.de^$ghide"]
+
+
+def test_tracking_tags_are_collected_once_without_ones_elsewhere():
+    from filter.network import tracking_tags
+    found = tracking_tags([
+        "$removeparam=fbclid\n||shop.example^$removeparam=ref\n@@||needs.example^$removeparam\n"
+        "||api.example^$xhr,removeparam=ad\n||ads.example^\nexample.com##.removeparam\n! $removeparam=x\n",
+        "$removeparam=fbclid\n$queryprune=gclid\n",
+    ], elsewhere=["||api.example^$xhr,removeparam=ad"])
+    assert found == ["$queryprune=gclid", "$removeparam=fbclid", "@@||needs.example^$removeparam", "||shop.example^$removeparam=ref"]
