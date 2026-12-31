@@ -16,6 +16,5 @@ credit given below. Each source keeps its own licence.
 | [yokoffing's filter lists](https://github.com/yokoffing/filterlists) (third-party fonts, annoyances) | Fonts, annoyances | No license published |
 | [CrapBlock: Block Google Fonts](https://github.com/theel0ja/CrapBlock) | Fonts | No license published |
 | [DuckDuckGo Tracker Radar](https://github.com/duckduckgo/tracker-radar) | Consulted while building, to pick which rules from the lists above go in the "potential trackers" section. No Tracker Radar data is included in the list | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), © Duck Duck Go, Inc. |
-| [URLhaus](https://urlhaus.abuse.ch/) (abuse.ch) | Malware domains | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
 None of these projects endorse this list.
