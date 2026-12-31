@@ -13,11 +13,6 @@ from .utils import further_remove, add_missing_modifier, SourceUnavailable, drop
 from .network import UNBREAK_LIST, hide_switches, tracking_tags
 from .checks import check_list, ListCheckFailed
 
-url_dict = {
-        "phishing" : "https://malware-filter.gitlab.io/malware-filter/phishing-filter-agh.txt",
-        "malicious" : "https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-agh.txt"
-        }
-
 # AdGuard Base in uBlock Origin's syntax: AdGuard's own (#%#//scriptlet, $jsonprune...) can't run
 # in AD-Nante. From AdGuard's GitHub copy, since filters.adtidy.org turns away busy clients.
 ADGUARD_BASE = "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/platforms/extension/ublock/filters/2.txt"
@@ -129,8 +124,7 @@ custom_js_patterns = [
 ]
 
 valid_jsons = {
-    "duckduckgo" : "https://raw.githubusercontent.com/duckduckgo/tracker-radar/refs/heads/main/build-data/generated/domain_summary.json",
-    "urlhaus_db" : "https://urlhaus.abuse.ch/downloads/json_online/"
+    "duckduckgo" : "https://raw.githubusercontent.com/duckduckgo/tracker-radar/refs/heads/main/build-data/generated/domain_summary.json"
 }
 
 OUTPUT = "adnante-filter.txt"
@@ -185,7 +179,7 @@ def gen_filter(output=OUTPUT):
         f.write('!   Sources and their licences: https://github.com/awatson24-dot/extension-filter-text/blob/main/NOTICE.md\n')
         f.write('! Sources: EasyList, EasyPrivacy, Fanboy lists and the Adblock Warning Removal List\n')
         f.write('!   (The EasyList authors, https://easylist.to/), AdGuard filters, uBlock Origin filters,\n')
-        f.write("!   yokoffing's filter lists, CrapBlock, URLhaus (abuse.ch)\n")
+        f.write("!   yokoffing's filter lists, CrapBlock\n")
         f.write(f"! Updated: {datetime.now().strftime('%c')} (Daily Frequency)\n")
         f.write('!\n! easylist_cookie_general_block.txt\n!\n')
         f.write('\n'.join(remove_cookies.get('dynamic_cookies')) + '\n')
